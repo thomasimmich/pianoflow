@@ -73,6 +73,7 @@ progress { width: 100%; height: 6px; }
 .track i { position: absolute; top: -3px; bottom: -3px; background: #5b5163; border-radius: 4px; }
 .controls { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
 .controls .primary { min-width: 92px; justify-content: center; }
+.controls .fullscreen { margin-left: auto; padding: 0 11px; }
 .speed, .check { display: inline-flex; align-items: center; gap: 8px; }
 .speed output { min-width: 3.2em; font-variant-numeric: tabular-nums; }
 .segmented { display: inline-flex; }

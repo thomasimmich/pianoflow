@@ -5,7 +5,7 @@ import { clock, useSong } from '../api.ts'
 import { Mic, MIC_LATENCY, savedSettings } from '../audio/mic.ts'
 import { DEFAULT_SETTINGS } from '../audio/noteMatcher.ts'
 import { audioContext, Piano } from '../audio/piano.ts'
-import { Segmented } from '../components.tsx'
+import { FullscreenButton, Segmented } from '../components.tsx'
 import { LEAD_IN, PracticeEngine, type Hands, type Mode } from '../practice/engine.ts'
 import { FallingNotes } from '../practice/FallingNotes.tsx'
 import { MicSetup } from '../practice/MicSetup.tsx'
@@ -195,6 +195,7 @@ function Player({ song }: { song: Song }) {
               Play the other hand for me (use headphones)
             </label>
           )}
+          <FullscreenButton />
         </div>
       </footer>
 
