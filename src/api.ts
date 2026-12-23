@@ -1,14 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { ImportProgress, Song, SongSummary } from '../shared/song.ts'
+import { songFiles } from './songFiles.ts'
 
-/** The published site has no converter: songs are plain files, and nothing can be added or changed. */
+/** The published site has no converter and no songs: people open their own song files. */
 export const ONLINE = import.meta.env.MODE === 'online'
-
-async function file<T>(name: string): Promise<T> {
-  const res = await fetch(`${import.meta.env.BASE_URL}songs/${name}.json`, { cache: 'no-cache' }).catch(() => null)
-  if (!res?.ok) throw new Error(res?.status === 404 ? 'This song is not online.' : 'The songs could not be loaded. Check your internet connection.')
-  return res.json()
-}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
@@ -28,10 +23,10 @@ const json = (method: string, body: unknown): RequestInit =>
   ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export const api = {
-  songs: () => (ONLINE ? file<SongSummary[]>('index') : call<SongSummary[]>('/songs')),
-  song: (id: string) => (ONLINE ? file<Song>(encodeURIComponent(id)) : call<Song>(`/songs/${id}`)),
+  songs: () => (ONLINE ? songFiles.songs() : call<SongSummary[]>('/songs')),
+  song: (id: string) => (ONLINE ? songFiles.song(id) : call<Song>(`/songs/${id}`)),
   save: (song: Song) => call<Song>(`/songs/${song.id}`, json('PUT', song)),
-  remove: (id: string) => call(`/songs/${id}`, { method: 'DELETE' }),
+  remove: (id: string): Promise<unknown> => (ONLINE ? songFiles.remove(id) : call(`/songs/${id}`, { method: 'DELETE' })),
   importUrl: (url: string) => call<{ jobId: string }>('/imports', json('POST', { url })),
   importFile: (file: File) => {
     const body = new FormData()

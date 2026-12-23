@@ -42,6 +42,10 @@ progress { width: 100%; height: 6px; }
 .file { justify-self: start; color: var(--soft); text-decoration: underline; cursor: pointer; }
 .file input { position: absolute; opacity: 0; width: 1px; }
 .file:focus-within { outline: 3px solid #4777bf; outline-offset: 2px; }
+.open { position: relative; justify-self: start; min-height: 48px; background: var(--felt); border-color: var(--felt); color: #fff; font-weight: 600; }
+.open:hover { background: var(--felt-dark); border-color: var(--felt-dark); }
+.open input { position: absolute; opacity: 0; width: 1px; }
+.open:focus-within { outline: 3px solid #4777bf; outline-offset: 2px; }
 .songs { list-style: none; border-top: 1px solid var(--line); }
 .songs li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .song { flex: 1; min-width: 0; display: grid; text-decoration: none; padding: 4px 0; }

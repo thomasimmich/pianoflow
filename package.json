@@ -8,7 +8,7 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:online": "tsc --noEmit && vite build --mode online --base=./ --outDir dist-online && tsx scripts/songs.ts",
+    "build:online": "tsc --noEmit && vite build --mode online --base=./ --outDir dist-online",
     "deploy": "npm run build:online && tsx scripts/deploy.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
