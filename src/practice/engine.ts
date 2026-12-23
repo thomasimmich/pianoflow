@@ -8,7 +8,13 @@ export type Result = 'hit' | 'miss'
 export const LEAD_IN = 2.5
 /** Notes starting this close together are one chord */
 const CHORD_SPREAD = 0.05
-/** Wait mode accepts notes played this much before they land, in real seconds */
+/** Seconds of music visible above the keys. Wait mode accepts the next notes as soon as they are visible. */
+export const AHEAD = 3.2
+/** Wait mode takes this long to catch up with a player who is ahead, in real seconds */
+const CATCH_UP = 0.2
+/** After a chord, the tail of the same strike must not count as the next one, in real seconds... */
+const GUARD = 0.15
+/** ...unless the next one is due this soon anyway, in real seconds */
 const EARLY = 0.35
 /** Play-along accepts notes this far off, in real seconds */
 const TOLERANCE = 0.28
@@ -41,6 +47,9 @@ export class PracticeEngine {
   private nextChord = 0
   private heard = new Map<number, number>()
   private clock = 0
+  /** Where the song is hurrying to because the player is ahead, and how fast */
+  private catchUp: { to: number; rate: number } | null = null
+  private advancedAt = -Infinity
 
   constructor(notes: Note[]) {
     this.notes = [...notes].sort((a, b) => a.start - b.start || a.midi - b.midi)
@@ -68,6 +77,8 @@ export class PracticeEngine {
     this.time = Math.max(-LEAD_IN, Math.min(time, this.duration))
     this.finished = false
     this.waiting = false
+    this.catchUp = null
+    this.advancedAt = -Infinity
     this.heard.clear()
     const at = this.time - 0.001
     this.nextSound = this.notes.findIndex((n) => n.start >= at)
@@ -90,8 +101,9 @@ export class PracticeEngine {
   expected(): number[] {
     if (!this.playing || this.mode === 'listen') return []
     if (this.mode === 'wait') {
-      const chord = this.chords[this.nextChord]
-      if (!chord || chord[0].start - this.time > EARLY * this.speed) return []
+      const chord = this.awaited()
+      if (!chord || chord[0].start - (this.catchUp?.to ?? this.time) > AHEAD) return []
+      if (this.clock - this.advancedAt < GUARD && chord[0].start - this.time > EARLY * this.speed) return []
       return pitches(chord.filter((n) => !this.heard.has(n.midi)))
     }
     return pitches(this.open(this.time))
@@ -100,6 +112,24 @@ export class PracticeEngine {
   /** Every pitch of the chord the song is waiting for, heard or not. */
   waitingFor(): number[] {
     return this.waiting ? pitches(this.chords[this.nextChord] ?? []) : []
+  }
+
+  /** The part of `waitingFor` that has not been heard yet. */
+  missing(): number[] { return this.waitingFor().filter((m) => !this.heard.has(m)) }
+
+  /** Wait mode: ids of the notes the player has already got right, including those of an unfinished chord. */
+  taken(): Set<number> {
+    const ids = new Set<number>()
+    if (this.mode !== 'wait') return ids
+    for (const [id, r] of this.results) if (r === 'hit') ids.add(id)
+    for (const n of this.chords[this.nextChord] ?? []) if (this.heard.has(n.midi)) ids.add(n.id)
+    return ids
+  }
+
+  /** The next chord to play in wait mode, if it lies inside the loop. */
+  private awaited(): Note[] | undefined {
+    const chord = this.chords[this.nextChord]
+    return chord && (!this.loop || chord[0].start < this.loop.to) ? chord : undefined
   }
 
   private open(at: number): Note[] {
@@ -144,7 +174,11 @@ export class PracticeEngine {
   }
 
   private advance() {
-    for (const n of this.chords[this.nextChord]) if (!this.results.has(n.id)) this.results.set(n.id, 'hit')
+    const chord = this.chords[this.nextChord]
+    for (const n of chord) if (!this.results.has(n.id)) this.results.set(n.id, 'hit')
+    const to = chord[0].start
+    if (to > this.time) this.catchUp = { to, rate: (to - this.time) / CATCH_UP }
+    this.advancedAt = this.clock
     this.nextChord++
     this.heard.clear()
     this.waiting = false
@@ -157,10 +191,13 @@ export class PracticeEngine {
     if (this.mode === 'wait' && this.heard.size) this.checkChord()
 
     let to = this.time + dt * this.speed
+    if (this.catchUp) {
+      to = Math.max(to, Math.min(this.catchUp.to, this.time + dt * this.catchUp.rate))
+      if (to >= this.catchUp.to) this.catchUp = null
+    }
     if (this.mode === 'wait') {
-      const chord = this.chords[this.nextChord]
-      const inLoop = chord && (!this.loop || chord[0].start < this.loop.to)
-      if (inLoop && to >= chord[0].start) {
+      const chord = this.awaited()
+      if (chord && to >= chord[0].start) {
         to = Math.max(this.time, chord[0].start)
         this.waiting = true
       }

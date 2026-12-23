@@ -125,7 +125,7 @@ function Player({ song }: { song: Song }) {
     update()
   }
 
-  const waiting = engine.waitingFor()
+  const waiting = engine.missing()
   const score = engine.score()
   const heardNotes = mic.current?.matcher.heard ?? []
   const { mode, loop } = engine
@@ -157,7 +157,7 @@ function Player({ song }: { song: Song }) {
         for (const [m, until] of heard.current) if (until < now) heard.current.delete(m)
         return {
           time: engine.time, hands: engine.hands, results: engine.results, loop: engine.loop,
-          waitingFor: engine.waitingFor(), heard: [...heard.current.keys()],
+          waitingFor: engine.missing(), heard: [...heard.current.keys()], taken: engine.taken(),
         }
       }} />
 

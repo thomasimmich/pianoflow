@@ -57,6 +57,55 @@ describe('wait mode', () => {
   })
 })
 
+describe('wait mode, player ahead of the song', () => {
+  it.each([1, 0.25])('takes an early note and catches up, at speed %d', (speed) => {
+    const e = new PracticeEngine([n(60, 0), n(62, 2), n(64, 4)])
+    e.play(); run(e, 3); e.notePlayed(60); e.speed = speed; run(e, 0.2)
+    expect(e.notePlayed(62)).toBe(true)
+    run(e, 0.3); expect(e.time).toBeGreaterThanOrEqual(2); expect(e.time).toBeLessThan(2.2)
+    run(e, 9); expect(e.time).toBe(4); expect(e.waitingFor()).toEqual([64])
+  })
+  it('keeps up with a run of notes and never stops for them again', () => {
+    const e = new PracticeEngine([60, 62, 64, 65, 67].map((m, i) => n(m, i)))
+    e.play(); run(e, 1)
+    for (const m of [60, 62, 64, 65]) {
+      expect(e.notePlayed(m)).toBe(true)
+      for (let i = 0; i < 9; i++) { e.tick(0.02); expect(e.waiting).toBe(false) }
+    }
+    run(e, 2); expect(e.waitingFor()).toEqual([67])
+    expect(e.score()).toEqual({ hits: 4, misses: 0, total: 4 })
+  })
+  it('ignores wrong notes and notes out of order', () => {
+    const e = new PracticeEngine([n(60, 0), n(62, 1)])
+    e.play(); run(e, 1)
+    expect(e.notePlayed(62)).toBe(false); expect(e.notePlayed(61)).toBe(false)
+    run(e, 0.2); expect(e.time).toBeCloseTo(-1.3)
+  })
+  it('needs all of an early chord, and shows the part it has', () => {
+    const notes = [n(60, 2), n(64, 2)]
+    const e = new PracticeEngine(notes)
+    e.play(); run(e, 2)
+    e.notePlayed(60); expect([...e.taken()]).toEqual([notes[0].id])
+    run(e, 2.1); expect(e.taken().size).toBe(0)
+    e.notePlayed(60); run(e, 1); expect(e.missing()).toEqual([64])
+    e.notePlayed(64); expect(e.taken().size).toBe(2); expect(e.missing()).toEqual([])
+  })
+  it('does not accept notes that are not visible yet or lie beyond the loop', () => {
+    const e = new PracticeEngine([n(60, 0), n(62, 5)])
+    e.play(); run(e, 3); e.notePlayed(60); run(e, 0.5)
+    expect(e.notePlayed(62)).toBe(false)
+    run(e, 1.5); expect(e.notePlayed(62)).toBe(true)
+    const l = new PracticeEngine([n(60, 0), n(62, 2)])
+    l.loop = { from: 0, to: 1.5 }; l.play(); run(l, 3); l.notePlayed(60); run(l, 0.5)
+    expect(l.notePlayed(62)).toBe(false)
+  })
+  it('stops catching up when the player moves elsewhere', () => {
+    const e = new PracticeEngine([n(60, 2), n(62, 6)])
+    e.play(); run(e, 2); e.notePlayed(60); run(e, 0.06)
+    e.seek(3); run(e, 0.1); expect(e.time).toBeCloseTo(3.1)
+  })
+})
+
 describe('listen, play along, loop', () => {
   it('sounds every note once, in order, at the chosen speed', () => {
     const e = new PracticeEngine([n(62, 1), n(60, 0), n(64, 2)])

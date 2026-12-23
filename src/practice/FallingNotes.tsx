@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type PointerEvent } from 'react'
 import { isBlack, pitchName, type Hand, type Note } from '../../shared/song.ts'
-import type { Hands, Result } from './engine.ts'
+import { AHEAD, type Hands, type Result } from './engine.ts'
 import { keyRange, layoutKeys, type KeyBox } from './layout.ts'
 
 export interface Frame {
@@ -11,6 +11,8 @@ export interface Frame {
   waitingFor?: number[]
   /** Keys just recognised by the microphone */
   heard?: number[]
+  /** Ids of notes that already count as played */
+  taken?: ReadonlySet<number>
   loop?: { from: number; to: number } | null
 }
 
@@ -29,8 +31,8 @@ const COLOURS: Record<Hand, { fill: string; dark: string; ink: string }> = {
   left: { fill: '#6fa3ef', dark: '#4777bf', ink: '#0d1a2e' },
   right: { fill: '#f0b445', dark: '#bf8522', ink: '#2b1c02' },
 }
-/** Seconds of music visible above the keys */
-const AHEAD = 3.2
+/** Keys and notes the player got right */
+const RIGHT = '#58b368'
 /** Moving less than this many pixels is a click, not a drag */
 const DRAG_START = 6
 
@@ -117,7 +119,8 @@ export function FallingNotes({ notes, onFrame, onPick, onDrag, selected, label }
         if (active && n.start <= f.time + (f.waitingFor?.length ? 0.05 : 0.001) && n.start + n.duration - 0.04 > f.time) down.set(n.midi, black ? c.dark : c.fill)
         if (y1 <= 0 || y0 >= top) continue
         g.globalAlpha = active ? (result === 'miss' ? 0.35 : 1) : 0.22
-        g.fillStyle = black ? c.dark : c.fill
+        const taken = f.taken?.has(n.id)
+        g.fillStyle = taken ? RIGHT : black ? c.dark : c.fill
         g.beginPath()
         g.roundRect(x, y1 - h, w, h, Math.min(6, w / 4, h / 2))
         g.fill()
@@ -127,7 +130,7 @@ export function FallingNotes({ notes, onFrame, onPick, onDrag, selected, label }
           g.stroke()
         }
         if (active && h > 15 && w > 11) {
-          g.fillStyle = black ? '#fff' : c.ink
+          g.fillStyle = black && !taken ? '#fff' : c.ink
           g.font = `600 ${Math.min(14, w * (black ? 0.6 : 0.5))}px system-ui, sans-serif`
           g.fillText(pitchName(n.midi), x + w / 2, y1 - 5)
         }
@@ -141,7 +144,7 @@ export function FallingNotes({ notes, onFrame, onPick, onDrag, selected, label }
         if (b.black !== black) continue
         const h = black ? keysH * 0.62 : keysH
         const colour = down.get(b.midi)
-        g.fillStyle = heard.has(b.midi) ? '#58b368' : colour ?? (black ? '#1d1a20' : '#f8f5ee')
+        g.fillStyle = heard.has(b.midi) ? RIGHT : colour ?? (black ? '#1d1a20' : '#f8f5ee')
         g.beginPath()
         g.roundRect(b.x + (black ? 0 : 0.5), top, b.w - (black ? 0 : 1), h - (black ? 0 : 2), [0, 0, 4, 4])
         g.fill()
