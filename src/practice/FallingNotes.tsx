@@ -36,6 +36,17 @@ const RIGHT = '#58b368'
 /** Moving less than this many pixels is a click, not a drag */
 const DRAG_START = 6
 
+/** Starts a path with rounded corners. Safari before version 16 has no `roundRect`. */
+function roundedRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, top: number, bottom: number) {
+  g.beginPath()
+  g.moveTo(x + top, y)
+  g.arcTo(x + w, y, x + w, y + h, top)
+  g.arcTo(x + w, y + h, x, y + h, bottom)
+  g.arcTo(x, y + h, x, y, bottom)
+  g.arcTo(x, y, x + w, y, top)
+  g.closePath()
+}
+
 export function FallingNotes({ notes, onFrame, onPick, onDrag, selected, label }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const latest = useRef({ onFrame, selected, onPick })
@@ -121,8 +132,8 @@ export function FallingNotes({ notes, onFrame, onPick, onDrag, selected, label }
         g.globalAlpha = active ? (result === 'miss' ? 0.35 : 1) : 0.22
         const taken = f.taken?.has(n.id)
         g.fillStyle = taken ? RIGHT : black ? c.dark : c.fill
-        g.beginPath()
-        g.roundRect(x, y1 - h, w, h, Math.min(6, w / 4, h / 2))
+        const r = Math.min(6, w / 4, h / 2)
+        roundedRect(g, x, y1 - h, w, h, r, r)
         g.fill()
         if (latest.current.selected === n.id) {
           g.strokeStyle = '#fff'
@@ -145,8 +156,8 @@ export function FallingNotes({ notes, onFrame, onPick, onDrag, selected, label }
         const h = black ? keysH * 0.62 : keysH
         const colour = down.get(b.midi)
         g.fillStyle = heard.has(b.midi) ? RIGHT : colour ?? (black ? '#1d1a20' : '#f8f5ee')
-        g.beginPath()
-        g.roundRect(b.x + (black ? 0 : 0.5), top, b.w - (black ? 0 : 1), h - (black ? 0 : 2), [0, 0, 4, 4])
+        const keyW = b.w - (black ? 0 : 1)
+        roundedRect(g, b.x + (black ? 0 : 0.5), top, keyW, h - (black ? 0 : 2), 0, Math.min(4, keyW / 2))
         g.fill()
         if (black && !colour) { g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke() }
         if (want.has(b.midi) && !heard.has(b.midi)) {
