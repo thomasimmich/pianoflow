@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { ImportProgress, SongSummary } from '../../shared/song.ts'
-import { api, clock } from '../api.ts'
+import { api, clock, ONLINE } from '../api.ts'
 
 const STAGES = { download: 'Getting the video', keyboard: 'Finding the keyboard', notes: 'Reading the notes' }
 
@@ -43,7 +43,7 @@ export function Library() {
   return (
     <main className="page">
       <h1>What do you want to play?</h1>
-      <form className="import" onSubmit={submit}>
+      {ONLINE ? error && <p className="error" role="alert">{error}</p> : <form className="import" onSubmit={submit}>
         <label htmlFor="url">YouTube link to a video with falling notes above a keyboard</label>
         <div className="row">
           <input id="url" type="text" inputMode="url" autoComplete="off" required placeholder="https://www.youtube.com/watch?v=…"
@@ -66,7 +66,7 @@ export function Library() {
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}
-      </form>
+      </form>}
 
       {songs && songs.length > 0 && (
         <section>
@@ -78,8 +78,10 @@ export function Library() {
                   <strong>{s.title}</strong>
                   <span>{clock(s.duration)}, {s.noteCount} notes</span>
                 </Link>
-                <Link className="button" to={`/songs/${s.id}/review`}>Edit</Link>
-                <button onClick={() => remove(s)} aria-label={`Delete ${s.title}`}>Delete</button>
+                {!ONLINE && <>
+                  <Link className="button" to={`/songs/${s.id}/review`}>Edit</Link>
+                  <button onClick={() => remove(s)} aria-label={`Delete ${s.title}`}>Delete</button>
+                </>}
               </li>
             ))}
           </ul>

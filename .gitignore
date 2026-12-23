@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-online
 data
 .DS_Store
 *.log

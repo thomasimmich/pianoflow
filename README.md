@@ -1,4 +1,4 @@
-# Piano trainer
+# Pianoflow – The piano trainer
 
 Paste a link to a Synthesia-style YouTube video and practise the song. The app listens through the microphone.
 
@@ -26,6 +26,10 @@ Open http://127.0.0.1:5173 in Chrome.
 | `npm test` | All tests, including reading notes from generated videos |
 | `npm run build` | Type check and build |
 | `npm run extract -- video.mp4 --overlay out.png 15 40` | Convert a file without the app and draw the detected notes on real frames |
+
+## Online version
+
+`npm run deploy` publishes a practice-only copy to GitHub Pages (branch `gh-pages`). **It includes every song in `data/songs/`, readable by anyone.** To add or remove songs, change them locally and deploy again. Converting videos only works locally.
 
 ## Limits
 

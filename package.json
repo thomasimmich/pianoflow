@@ -1,5 +1,5 @@
 {
-  "name": "piano-trainer",
+  "name": "pianoflow",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,6 +8,8 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:online": "tsc --noEmit && vite build --mode online --base=./ --outDir dist-online && tsx scripts/songs.ts",
+    "deploy": "npm run build:online && tsx scripts/deploy.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "extract": "tsx server/cli.ts"
