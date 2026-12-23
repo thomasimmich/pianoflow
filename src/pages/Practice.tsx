@@ -151,8 +151,8 @@ function Player({ song }: { song: Song }) {
       </header>
       {message && <p className="error bar" role="alert">{message}</p>}
 
-      <FallingNotes notes={song.notes} label={`Falling notes for ${song.title}`} onFrame={(dt) => {
-        for (const n of engine.tick(dt)) piano.play(n.midi, n.duration / engine.speed)
+      <FallingNotes notes={song.notes} label={`Falling notes for ${song.title}`} onDrag={seek} onFrame={(dt) => {
+        if (dt) for (const n of engine.tick(dt)) piano.play(n.midi, n.duration / engine.speed)
         const now = performance.now()
         for (const [m, until] of heard.current) if (until < now) heard.current.delete(m)
         return {

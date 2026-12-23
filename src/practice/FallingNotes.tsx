@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type PointerEvent } from 'react'
 import { isBlack, pitchName, type Hand, type Note } from '../../shared/song.ts'
 import type { Hands, Result } from './engine.ts'
 import { keyRange, layoutKeys, type KeyBox } from './layout.ts'
@@ -16,9 +16,11 @@ export interface Frame {
 
 interface Props {
   notes: Note[]
-  /** Called once per screen refresh with the seconds passed; returns what to draw */
+  /** Called once per screen refresh with the seconds passed (0 while the notes are being dragged); returns what to draw */
   onFrame: (dt: number) => Frame
   onPick?: (note: Note | null) => void
+  /** The player drags the notes up or down; `done` is true once, when they let go */
+  onDrag: (time: number, done: boolean) => void
   selected?: number | null
   label: string
 }
@@ -29,12 +31,19 @@ const COLOURS: Record<Hand, { fill: string; dark: string; ink: string }> = {
 }
 /** Seconds of music visible above the keys */
 const AHEAD = 3.2
+/** Moving less than this many pixels is a click, not a drag */
+const DRAG_START = 6
 
-export function FallingNotes({ notes, onFrame, onPick, selected, label }: Props) {
+export function FallingNotes({ notes, onFrame, onPick, onDrag, selected, label }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const latest = useRef({ onFrame, selected, onPick })
   latest.current = { onFrame, selected, onPick }
   const hitboxes = useRef<{ note: Note; x: number; y: number; w: number; h: number }[]>([])
+  /** What the last frame showed, to turn pixels into seconds */
+  const view = useRef({ time: 0, scale: 1 })
+  /** `from` is the song time that was showing when the pointer was at `y`; null until it has moved far enough */
+  const drag = useRef<{ pointer: number; y: number; from: number | null; time: number } | null>(null)
+  const dragged = useRef(false)
   const range = useMemo(() => keyRange(notes), [notes])
 
   useEffect(() => {
@@ -66,12 +75,13 @@ export function FallingNotes({ notes, onFrame, onPick, selected, label }: Props)
       raf = requestAnimationFrame(draw)
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
-      const f = latest.current.onFrame(dt)
+      const f = latest.current.onFrame(drag.current?.from != null ? 0 : dt)
       if (!W || !H) return
       const whiteW = boxes[0].w
       const keysH = Math.min(H * 0.32, Math.max(80, whiteW * 4.6))
       const top = H - keysH
       const scale = top / AHEAD
+      view.current = { time: f.time, scale }
       const y = (t: number) => top - (t - f.time) * scale
 
       g.fillStyle = '#17151a'
@@ -155,12 +165,38 @@ export function FallingNotes({ notes, onFrame, onPick, selected, label }: Props)
     return () => { cancelAnimationFrame(raf); observer.disconnect() }
   }, [notes, range])
 
+  const endDrag = (e: PointerEvent<HTMLCanvasElement>) => {
+    const d = drag.current
+    if (d?.pointer !== e.pointerId) return
+    drag.current = null
+    if (d.from !== null) onDrag(d.time, true)
+  }
+
   return (
     <canvas
       ref={canvas} className="stage" role="img" aria-label={label}
-      style={onPick ? { cursor: 'pointer' } : undefined}
+      onPointerDown={(e) => {
+        if (drag.current || e.button !== 0) return
+        dragged.current = false
+        drag.current = { pointer: e.pointerId, y: e.clientY, from: null, time: 0 }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (d?.pointer !== e.pointerId) return
+        if (d.from === null) {
+          if (Math.abs(e.clientY - d.y) < DRAG_START) return
+          dragged.current = true
+          d.from = view.current.time
+          d.y = e.clientY
+        }
+        // The notes stay under the finger: pulling them down moves the song forward.
+        d.time = d.from + (e.clientY - d.y) / view.current.scale
+        onDrag(d.time, false)
+      }}
+      onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}
       onClick={(e) => {
-        if (!latest.current.onPick) return
+        if (!latest.current.onPick || dragged.current) return
         const r = e.currentTarget.getBoundingClientRect()
         const px = e.clientX - r.left
         const py = e.clientY - r.top

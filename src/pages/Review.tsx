@@ -34,6 +34,9 @@ function Editor({ original }: { original: Song }) {
   /** Song time shown; follows the video when there is one */
   const time = useRef(-1)
   const running = useRef(false)
+  const dragging = useRef(false)
+  /** Until then the player may still report the position from before a jump */
+  const jumpingUntil = useRef(0)
 
   const edit = useCallback((change: Partial<Song>) => setHistory((h) => [...h, { ...h[h.length - 1], ...change }]), [])
   const setNotes = (notes: Note[]) => { edit({ notes }); setSelected(null) }
@@ -89,14 +92,31 @@ function Editor({ original }: { original: Song }) {
   const seek = (t: number) => {
     piano.stop()
     time.current = t
-    player.current?.seekTo(Math.max(0, t + song.videoOffset), true)
+    if (!player.current) return
+    player.current.seekTo(Math.max(0, t + song.videoOffset), true)
+    jumpingUntil.current = performance.now() + 1500
+  }
+  const drag = (to: number, done: boolean) => {
+    const t = Math.min(song.duration, Math.max(-1, to))
+    // The video is silent during the drag and jumps only once, at the end.
+    if (!dragging.current) { piano.stop(); if (running.current) player.current?.pauseVideo() }
+    dragging.current = !done
+    time.current = t
+    if (!done) return
+    seek(t)
+    if (running.current) player.current?.playVideo()
   }
 
   const frame = (dt: number) => {
+    if (!dt) return { time: time.current }
     const before = time.current
     const p = player.current
     if (p) {
       const actual = p.getCurrentTime() - song.videoOffset
+      if (performance.now() < jumpingUntil.current) {
+        if (Math.abs(actual - before) > 0.25) return { time: before }
+        jumpingUntil.current = 0
+      }
       running.current = p.getPlayerState() === 1
       // The player reports its time only a few times per second: run freely in between.
       const guess = before + (running.current ? dt : 0)
@@ -208,7 +228,7 @@ function Editor({ original }: { original: Song }) {
           </fieldset>
         </aside>
         <div className="preview">
-          <FallingNotes notes={song.notes} onFrame={frame} selected={selected}
+          <FallingNotes notes={song.notes} onFrame={frame} onDrag={drag} selected={selected}
             onPick={(n) => setSelected(n?.id ?? null)} label="Notes read from the video" />
           <div className="controls">
             <button className="primary" onClick={toggle}>{playing ? 'Pause' : 'Play'}</button>
