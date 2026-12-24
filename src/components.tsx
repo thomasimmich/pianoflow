@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 /** Follows a CSS media query, for example when a phone is turned. */
 export function useMedia(query: string) {
@@ -45,29 +46,42 @@ const fullscreen = {
 }
 const FULLSCREEN_EVENTS = ['fullscreenchange', 'webkitfullscreenchange']
 
-/** Renders nothing where the browser cannot show pages in full screen, such as on iPhones. */
+/** iPhones cannot show pages in full screen, but they can open the app from the Home Screen without browser bars. */
+const canInstall = () => /iPhone|iPod/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone
+
+/** Ends full screen when the page is left: other pages have no button to get back. */
+export function useLeaveFullscreen() {
+  useEffect(() => () => { if (fullscreen.active()) fullscreen.exit() }, [])
+}
+
+/** Explains the way via the Home Screen on iPhones. Renders nothing where neither way exists. */
 export function FullscreenButton() {
   const [active, setActive] = useState(fullscreen.active)
+  const [help, setHelp] = useState(false)
 
   // Full screen can also end without the button, for example with Esc.
   useEffect(() => {
     const onChange = () => setActive(fullscreen.active())
     FULLSCREEN_EVENTS.forEach((name) => document.addEventListener(name, onChange))
-    return () => {
-      FULLSCREEN_EVENTS.forEach((name) => document.removeEventListener(name, onChange))
-      // Other pages have no button to get back.
-      if (fullscreen.active()) fullscreen.exit()
-    }
+    return () => FULLSCREEN_EVENTS.forEach((name) => document.removeEventListener(name, onChange))
   }, [])
 
-  if (!fullscreen.possible()) return null
-  const toggle = () => { if (fullscreen.active()) fullscreen.exit(); else fullscreen.enter() }
+  const possible = fullscreen.possible()
+  if (!possible && !canInstall()) return null
+  const toggle = () => { if (!possible) setHelp(true); else if (fullscreen.active()) fullscreen.exit(); else fullscreen.enter() }
   const label = active ? 'Exit full screen' : 'Full screen'
-  return (
-    <button type="button" className="fullscreen" onClick={toggle} aria-label={label} title={label}>
+  return <>
+    <button type="button" className="fullscreen icon" onClick={toggle} aria-label={label} title={label}>
       <svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d={active ? 'M7 1v6H1M11 1v6h6M7 17v-6H1M11 17v-6h6' : 'M1 7V1h6M17 7V1h-6M1 11v6h6M17 11v6h-6'} />
       </svg>
     </button>
-  )
+    {help && createPortal(
+      <dialog className="setup" ref={(el) => { if (el && !el.open) el.showModal() }} onClose={() => setHelp(false)}>
+        <h2>Full screen on iPhone</h2>
+        <p>Safari on iPhone cannot hide its bars for a web page. Open the Share menu, choose “Add to Home Screen”, and start PianoFlow from there.</p>
+        <p>The Home Screen app keeps its own songs, so open your song or library file there once.</p>
+        <div className="row end"><button className="primary" onClick={() => setHelp(false)}>OK</button></div>
+      </dialog>, document.body)}
+  </>
 }

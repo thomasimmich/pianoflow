@@ -133,8 +133,14 @@ fieldset p { color: var(--soft); font-size: .92rem; }
 .compact .track input { min-height: 32px; }
 .compact .mic { display: flex; align-items: center; gap: 10px; width: auto; }
 
-@media (max-width: 600px) and (min-height: 501px) {
-  .compact > header { flex-wrap: wrap; }
-  .compact .more { margin-left: auto; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .compact > header { flex-wrap: wrap; gap: 6px 4px; padding: 6px; }
+  .compact > header .primary { min-width: 80px; padding: 0 8px; }
+  .compact .fullscreen { margin-left: auto; }
   .compact .status { order: 1; flex-basis: 100%; }
+}
+
+@media (max-width: 350px) {
+  .compact .icon { width: 38px; }
+  .compact > header button:not(.icon):not(.primary) { padding: 0 8px; }
 }

@@ -5,7 +5,7 @@ import { clock, useSong } from '../api.ts'
 import { Mic, MIC_LATENCY, savedSettings } from '../audio/mic.ts'
 import { DEFAULT_SETTINGS } from '../audio/noteMatcher.ts'
 import { audioContext, Piano } from '../audio/piano.ts'
-import { FullscreenButton, Segmented, useMedia } from '../components.tsx'
+import { FullscreenButton, Segmented, useLeaveFullscreen, useMedia } from '../components.tsx'
 import { LEAD_IN, PracticeEngine, type Hands, type Mode } from '../practice/engine.ts'
 import { FallingNotes } from '../practice/FallingNotes.tsx'
 import { MicSetup } from '../practice/MicSetup.tsx'
@@ -32,6 +32,7 @@ function Player({ song }: { song: Song }) {
   const [level, setLevel] = useState(-100)
   const levelNow = useRef(-100)
   const compact = useMedia(COMPACT)
+  useLeaveFullscreen()
   const [menu, setMenu] = useState(false)
   const otherUntil = useRef(0)
 
@@ -184,7 +185,6 @@ function Player({ song }: { song: Song }) {
         Play the other hand for me (use headphones)
       </label>
     )}
-    <FullscreenButton />
   </>
 
   return (
@@ -196,6 +196,7 @@ function Player({ song }: { song: Song }) {
           <button className="icon" onClick={restart} aria-label={loop ? 'Loop start' : 'Restart'} title={loop ? 'Loop start' : 'Restart'}><Icon path="M3 2v14M15 3 7 9l8 6z" /></button>
           {mode === 'wait' && <button onClick={skip} disabled={!engine.waiting}>Skip</button>}
           <p className="status" role="status">{status && <span>{status}</span>}</p>
+          <FullscreenButton />
           <button className="icon more" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="player-menu" aria-label="More controls" title="More controls">
             <Icon path={menu ? 'M3 3l12 12M15 3 3 15' : 'M2 4h14M2 9h14M2 14h14'} />
           </button>
@@ -235,6 +236,7 @@ function Player({ song }: { song: Song }) {
             <button onClick={restart}>{loop ? 'Loop start' : 'Restart'}</button>
             {mode === 'wait' && <button onClick={skip} disabled={!engine.waiting} title="Keyboard: S">Skip note</button>}
             {settings}
+            <FullscreenButton />
           </div>
         </footer>
       )}
