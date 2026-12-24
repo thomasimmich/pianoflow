@@ -18,6 +18,9 @@ export interface MatcherSettings {
 
 export const DEFAULT_SETTINGS: MatcherSettings = { tuning: 0, floor: -62, strictness: 0 }
 
+/** `strictness` for weak microphones. Anything looser starts accepting octaves that were not played. */
+export const HIGH_SENSITIVITY = -2
+
 export interface MatcherEvent {
   type: 'note' | 'other'
   midi?: number

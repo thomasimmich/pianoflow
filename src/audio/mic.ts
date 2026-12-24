@@ -19,7 +19,8 @@ const KEY = 'mic-settings'
 export function savedSettings(): MatcherSettings | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    return s && Number.isFinite(s.floor) && Number.isFinite(s.tuning) ? { ...DEFAULT_SETTINGS, ...s } : null
+    if (!s || !Number.isFinite(s.floor) || !Number.isFinite(s.tuning)) return null
+    return { ...DEFAULT_SETTINGS, ...s, strictness: Number.isFinite(s.strictness) ? s.strictness : DEFAULT_SETTINGS.strictness }
   } catch {
     return null
   }

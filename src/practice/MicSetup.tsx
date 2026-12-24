@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { noteName } from '../../shared/song.ts'
-import { Mic, saveSettings } from '../audio/mic.ts'
-import { DEFAULT_SETTINGS } from '../audio/noteMatcher.ts'
+import { Mic, savedSettings, saveSettings } from '../audio/mic.ts'
+import { DEFAULT_SETTINGS, HIGH_SENSITIVITY } from '../audio/noteMatcher.ts'
+import { Segmented } from '../components.tsx'
 
 const TEST_NOTES = [60, 69, 52]
 const QUIET_SECONDS = 2.5
@@ -13,12 +14,23 @@ export function MicSetup({ mic, onDone, onCancel }: { mic: Mic; onDone: () => vo
   const floor = useRef(DEFAULT_SETTINGS.floor)
   const cents = useRef<number[]>([])
   const [hint, setHint] = useState(false)
+  const [strictness, setStrictness] = useState(() => savedSettings()?.strictness ?? DEFAULT_SETTINGS.strictness)
+
+  /** Takes effect at once on a device that is already set up. Otherwise `finish` saves it. */
+  const chooseSensitivity = (value: number) => {
+    setStrictness(value)
+    const saved = savedSettings()
+    if (!saved) return
+    const settings = { ...saved, strictness: value }
+    saveSettings(settings)
+    mic.configure(settings)
+  }
 
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal() }, [])
 
   const finish = () => {
     const c = [...cents.current].sort((a, b) => a - b)
-    const settings = { ...DEFAULT_SETTINGS, floor: floor.current, tuning: c.length ? c[c.length >> 1] : 0 }
+    const settings = { ...DEFAULT_SETTINGS, strictness, floor: floor.current, tuning: c.length ? c[c.length >> 1] : 0 }
     saveSettings(settings)
     mic.configure(settings)
     onDone()
@@ -33,7 +45,7 @@ export function MicSetup({ mic, onDone, onCancel }: { mic: Mic; onDone: () => vo
       // Never so high that a soft note is lost, never so low that hiss counts.
       const noise = levels[Math.floor(levels.length * 0.9)] ?? -70
       floor.current = Math.max(-75, Math.min(-35, noise + 5))
-      mic.configure({ ...DEFAULT_SETTINGS, floor: floor.current })
+      mic.configure({ ...DEFAULT_SETTINGS, strictness, floor: floor.current })
       setStep(0)
     }, QUIET_SECONDS * 1000)
     return () => { clearTimeout(t); mic.onLevel = () => {} }
@@ -60,8 +72,15 @@ export function MicSetup({ mic, onDone, onCancel }: { mic: Mic; onDone: () => vo
       {step === 'intro' && <>
         <h2>Set up the microphone</h2>
         <p>Put this computer close to the piano. We listen to the quiet room first, then to three notes. Sound stays on this computer.</p>
+        <div className="sensitivity">
+          <strong aria-hidden="true">Microphone sensitivity</strong>
+          <Segmented label="Microphone sensitivity" value={strictness < 0 ? 'high' : 'normal'}
+            onChange={(v) => chooseSensitivity(v === 'high' ? HIGH_SENSITIVITY : DEFAULT_SETTINGS.strictness)}
+            options={[['normal', 'Normal'], ['high', 'High']]} />
+          <p>Choose High if notes played together are often missed.</p>
+        </div>
         <div className="row end">
-          <button onClick={onCancel}>Cancel</button>
+          <button onClick={onCancel}>{savedSettings() ? 'Close' : 'Cancel'}</button>
           <button className="primary" autoFocus onClick={() => setStep('quiet')}>Start</button>
         </div>
       </>}

@@ -52,6 +52,9 @@ function Player({ song }: { song: Song }) {
     }
   }, [engine])
 
+  // The setup removes its own handlers when it closes, so the player's can only be attached after that.
+  useEffect(() => { if (!setup && mic.current) attach(mic.current) }, [setup, attach])
+
   // Controls and readouts do not need every frame.
   useEffect(() => {
     const t = setInterval(() => {
@@ -115,7 +118,7 @@ function Player({ song }: { song: Song }) {
     setMenu(false)
     setMessage('')
     try {
-      mic.current ??= await Mic.open(DEFAULT_SETTINGS)
+      mic.current ??= await Mic.open(savedSettings() ?? DEFAULT_SETTINGS)
       setSetup(mic.current)
     } catch (e) { setMessage((e as Error).message) }
   }
@@ -242,8 +245,14 @@ function Player({ song }: { song: Song }) {
       )}
 
       {setup && <MicSetup mic={setup}
-        onCancel={() => { attach(setup); setSetup(null); if (!savedSettings()) { mic.current?.close(); mic.current = null } }}
-        onDone={() => { attach(setup); setSetup(null); if (engine.time <= -LEAD_IN + 0.1) engine.play(); update() }} />}
+        onCancel={() => {
+          // The setup may already have replaced the settings on the live microphone.
+          const saved = savedSettings()
+          if (saved) setup.configure(saved)
+          setSetup(null)
+          if (!saved) { mic.current?.close(); mic.current = null }
+        }}
+        onDone={() => { setSetup(null); if (engine.time <= -LEAD_IN + 0.1) engine.play(); update() }} />}
     </div>
   )
 }
