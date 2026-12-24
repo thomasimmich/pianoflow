@@ -7,6 +7,10 @@ const FPS = 30
 /** A bar pixel is colourful, or bright white where a note letter is printed on it. */
 const MIN_CHROMA = 38
 const MIN_WHITE = 170
+/** Small letters on black keys blur into the bar: paler than any bar colour, but not white. */
+const MIN_PALE = 110
+/** Longest dark stretch, in rows, that can be a letter's outline without any white in it. */
+const MAX_OUTLINE = 8
 const MIN_BG_DIFF = 45
 
 export interface Extraction {
@@ -134,6 +138,7 @@ async function readBand(
         let coloured = 0
         let sr = 0, sg = 0, sb = 0
         let letter = 0
+        let pale = 0
         let vivid = 0
         let under = 0
         let over = 0
@@ -144,6 +149,7 @@ async function readBand(
           const min = Math.min(r, g, b)
           const diff = Math.max(Math.abs(r - background[bg + x]), Math.abs(g - background[bg + x + 1]), Math.abs(b - background[bg + x + 2]))
           vivid += max - min
+          if (min > MIN_PALE) pale++
           if (diff < MIN_BG_DIFF) continue
           if (max - min > MIN_CHROMA) { coloured++; sr += r; sg += g; sb += b } else if (min < MIN_WHITE) continue
           else letter++
@@ -155,6 +161,8 @@ async function readBand(
         // A black key's column must be covered edge to edge: white neighbours reach under part of it.
         if (cols[k].key.black) fill = Math.min(fill, under / left, over / (xs.length - right))
         band.chroma[base + k] = vivid / xs.length
+        // Pale from edge to edge is a pastel bar, not letters.
+        if (cols[k].key.black && pale < xs.length * 0.8) letter = Math.max(letter, pale)
         band.white[base + k] = Math.round((letter / xs.length) * 255)
         mean[k * 3] = coloured ? sr / coloured : 0
         mean[k * 3 + 1] = coloured ? sg / coloured : 0
@@ -308,7 +316,9 @@ export async function extractNotes(
       let e = p
       while (e < len && !filledAt[e] && e - p <= maxLabel) e++
       let white = 0
-      for (let q = p - 3; q < e + 3; q++) white = Math.max(white, whiteAt(q))
+      // On very short bars the letters reach the edge, so white beside a longer hole proves nothing.
+      const reach = e - p > MAX_OUTLINE ? -3 : 3
+      for (let q = p - reach; q < e + reach; q++) white = Math.max(white, whiteAt(q))
       if (filledAt[e] && white > 0.08) filledAt.fill(1, p, e)
     }
     // In small or blurry videos the gap between repeated notes is only a dip in colour.

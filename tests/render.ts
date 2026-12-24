@@ -13,7 +13,8 @@ export interface Style {
   speed: number
   left: [number, number, number]
   right: [number, number, number]
-  letters: boolean
+  /** 'small': blurred two-letter names on black keys, white letters filling short white-key bars */
+  letters: boolean | 'small'
   glow: boolean
   /** Seconds of blank white title card */
   intro: number
@@ -67,7 +68,17 @@ export async function renderClip(file: string, notes: TruthNote[], s: Style): Pr
         const top = keyTop - (n.start + n.duration - t) * px + gap
         if (bottom < 0 || top > keyTop) continue
         rect(x0 + 1, top, x1 - 1, bottom, shade(n), keyTop)
-        if (s.letters && bottom - top > 14) {
+        if (s.letters === 'small') {
+          const c = shade(n)
+          if (black) {
+            rect(x0 + 3, bottom - 19, x1 - 3, bottom - 5, c.map((v) => v * 0.4), keyTop)
+            for (let x = x0 + 6; x < x1 - 6; x += 4) rect(x, bottom - 16, x + 2, bottom - 8, c.map((v) => v * 0.35 + 125), keyTop)
+          } else {
+            const high = Math.min(bottom - top, 34)
+            rect(x0 + 11, bottom - high, x1 - 11, bottom, c.map((v) => v * 0.4), keyTop)
+            rect(x0 + 13, bottom - high + 2, x1 - 13, bottom - 2, [255, 255, 255], keyTop)
+          }
+        } else if (s.letters && bottom - top > 14) {
           const inset = Math.round((x1 - x0) * (black ? 0.04 : 0.25))
           rect(x0 + inset, bottom - 14, x1 - inset, bottom - 4, [0, 0, 0], keyTop)
           for (let x = x0 + inset + 2; x < x1 - inset - 2; x += 4) rect(x, bottom - 12, x + 2, bottom - 6, [255, 255, 255], keyTop)
