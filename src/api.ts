@@ -25,6 +25,8 @@ const json = (method: string, body: unknown): RequestInit =>
 export const api = {
   songs: () => (ONLINE ? songFiles.songs() : call<SongSummary[]>('/songs')),
   song: (id: string) => (ONLINE ? songFiles.song(id) : call<Song>(`/songs/${id}`)),
+  /** Adds a song from a file, or replaces the one with the same id. */
+  add: (song: Song) => (ONLINE ? songFiles.put(song) : call<Song>('/songs', json('POST', song))),
   save: (song: Song) => call<Song>(`/songs/${song.id}`, json('PUT', song)),
   remove: (id: string): Promise<unknown> => (ONLINE ? songFiles.remove(id) : call(`/songs/${id}`, { method: 'DELETE' })),
   importUrl: (url: string) => call<{ jobId: string }>('/imports', json('POST', { url })),

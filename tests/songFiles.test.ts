@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { parseSong } from '../src/songFiles.ts'
+import { parseSong } from '../shared/song.ts'
 
 const song = { id: 'a-1', title: 'Test', notes: [{ id: 0, midi: 60, start: 1, duration: 2, hand: 'left' }] }
 

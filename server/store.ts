@@ -4,8 +4,9 @@ import type { Song, SongSummary } from '../shared/song.ts'
 
 const dir = process.env.PIANO_DATA ?? join(import.meta.dirname, '..', 'data', 'songs')
 const ID = /^[0-9a-f-]{36}$/
+export const isSongId = (id: string) => ID.test(id)
 const path = (id: string) => {
-  if (!ID.test(id)) throw Object.assign(new Error('Unknown song'), { statusCode: 404 })
+  if (!isSongId(id)) throw Object.assign(new Error('Unknown song'), { statusCode: 404 })
   return join(dir, `${id}.json`)
 }
 

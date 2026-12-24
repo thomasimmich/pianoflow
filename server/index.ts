@@ -6,9 +6,9 @@ import { join, parse } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import multipart from '@fastify/multipart'
 import Fastify from 'fastify'
-import type { ImportProgress, Note, Song } from '../shared/song.ts'
+import { isNote, toSong, type ImportProgress, type Song } from '../shared/song.ts'
 import { extractFromVideo } from './extract/index.ts'
-import { deleteSong, listSongs, loadSong, saveSong } from './store.ts'
+import { deleteSong, isSongId, listSongs, loadSong, saveSong } from './store.ts'
 import { fetchVideo, parseVideoId } from './youtube.ts'
 
 const app = Fastify({ bodyLimit: 5_000_000 })
@@ -105,8 +105,20 @@ app.get('/api/songs', listSongs)
 app.get<{ Params: { id: string } }>('/api/songs/:id', async (req, reply) =>
   (await loadSong(req.params.id)) ?? reply.code(404).send({ message: 'Unknown song' }))
 
-const isNote = (n: Note) => n && Number.isInteger(n.id) && Number.isInteger(n.midi) && n.midi >= 21 && n.midi <= 108 &&
-  Number.isFinite(n.start) && n.start >= 0 && Number.isFinite(n.duration) && n.duration > 0 && (n.hand === 'left' || n.hand === 'right')
+/** Adds a song from a file, or replaces the one with the same id. */
+app.post('/api/songs', async (req, reply) => {
+  let song: Song
+  try { song = toSong(req.body) } catch (e) { return reply.code(400).send({ message: (e as Error).message }) }
+  if (!isSongId(song.id)) return reply.code(400).send({ message: 'That is not a song file from this app.' })
+  const old = await loadSong(song.id)
+  // Files that passed through an older online version have lost their link to the video.
+  if (old?.videoId && !song.videoId) {
+    const { videoId, videoOffset, confidence, octaveGuessed } = old
+    song = { ...song, videoId, videoOffset, confidence, octaveGuessed }
+  }
+  await saveSong(song)
+  return song
+})
 
 app.put<{ Params: { id: string }; Body: Partial<Song> }>('/api/songs/:id', async (req, reply) => {
   const old = await loadSong(req.params.id)

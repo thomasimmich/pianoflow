@@ -31,6 +31,12 @@ Open http://127.0.0.1:5173 in Chrome.
 
 `npm run deploy` publishes a practice-only copy to GitHub Pages (branch `gh-pages`). It contains no songs. Use *Save file* in the local app to get a song as a JSON file, then *Open song file* online. Opened songs stay in that browser.
 
+## Moving your library between devices
+
+*Save all songs* downloads every song as one `pianoflow.zip`. Open that file on another device, in the local app or online, and all songs are there with their titles. It works in both directions. If a song already exists in a different version, the app asks before replacing it. Nothing is deleted.
+
+The zip holds one `<id>.json` per song, as in `data/songs/`. A browser has room for roughly 25–50 songs online.
+
 ## Limits
 
 - The keyboard in the video must be fully visible and must not move or zoom. Maximum length is 15 minutes.
