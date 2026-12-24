@@ -129,7 +129,7 @@ export function Library() {
       {ONLINE ? (
         <div className="import">
           <p>Open a song file (.json) or a whole library (pianoflow.zip) made with this app. It stays in this browser and is not uploaded.</p>
-          {opener('button primary open', 'Open song file')}
+          {opener('button primary open', 'Open song or library file')}
           {message && <p role="status">{message}</p>}
           {error && <p className="error" role="alert">{error}</p>}
         </div>

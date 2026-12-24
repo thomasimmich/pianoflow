@@ -29,7 +29,7 @@ Open http://127.0.0.1:5173 in Chrome.
 
 ## Online version
 
-`npm run deploy` publishes a practice-only copy to GitHub Pages (branch `gh-pages`). It contains no songs. Use *Save file* in the local app to get a song as a JSON file, then *Open song file* online. Opened songs stay in that browser.
+`npm run deploy` publishes a practice-only copy to GitHub Pages (branch `gh-pages`). It contains no songs. Use *Save file* in the local app to get a song as a JSON file, then *Open song or library file* online. Opened songs stay in that browser.
 
 ## Moving your library between devices
 
