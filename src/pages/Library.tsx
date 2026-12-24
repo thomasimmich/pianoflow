@@ -113,10 +113,13 @@ export function Library() {
   const opener = (className: string, label: string) => (
     <label className={className}>
       {label}
-      <input type="file" accept=".json,.zip,application/json,application/zip" disabled={working} onChange={(e) => {
+      {/* No accept filter: it greys files out without saying why. The contents are checked instead. */}
+      <input type="file" disabled={working} onChange={(e) => {
         const file = e.target.files?.[0]
         e.target.value = ''
-        if (file) void openFile(file)
+        if (!file) return
+        if (ONLINE || /\.(json|zip)$/i.test(file.name) || /json|zip/.test(file.type)) void openFile(file)
+        else void begin(() => api.importFile(file))
       }} />
     </label>
   )
@@ -143,15 +146,7 @@ export function Library() {
             <progress max={1} value={busy.progress || undefined} />
           </div>
         ) : (
-          <div className="files"><label className="file">
-            Or use a video file
-            <input type="file" accept="video/*" onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) void begin(() => api.importFile(file))
-            }} />
-          </label>
-          {opener('file', 'Open a song file or pianoflow.zip')}</div>
+          opener('file', 'Or open a file: video, song or pianoflow.zip')
         )}
         {message && <p role="status">{message}</p>}
         {error && <p className="error" role="alert">{error}</p>}
