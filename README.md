@@ -1,4 +1,4 @@
-# Pianoflow – The piano trainer
+# PianoFlow – Your personal piano trainer
 
 Paste a link to a Synthesia-style YouTube video and practise the song. The app listens through the microphone.
 
