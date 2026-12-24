@@ -12,26 +12,43 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   )
 }
 
+/** Safari before version 16.4 only knows full screen under these names, and its calls return no promise. */
+type OldDocument = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
+type OldElement = HTMLElement & { webkitRequestFullscreen?: () => void }
+
+const fullscreen = {
+  possible: () => !!(document.fullscreenEnabled ?? (document as OldDocument).webkitFullscreenEnabled),
+  active: () => !!(document.fullscreenElement ?? (document as OldDocument).webkitFullscreenElement),
+  enter() {
+    const el = document.documentElement as OldElement
+    // A refusal by the browser leaves the page as it is.
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {})
+    else el.webkitRequestFullscreen?.()
+  },
+  exit() {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {})
+    else (document as OldDocument).webkitExitFullscreen?.()
+  },
+}
+const FULLSCREEN_EVENTS = ['fullscreenchange', 'webkitfullscreenchange']
+
 /** Renders nothing where the browser cannot show pages in full screen, such as on iPhones. */
 export function FullscreenButton() {
-  const [active, setActive] = useState(() => !!document.fullscreenElement)
+  const [active, setActive] = useState(fullscreen.active)
 
   // Full screen can also end without the button, for example with Esc.
   useEffect(() => {
-    const onChange = () => setActive(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', onChange)
+    const onChange = () => setActive(fullscreen.active())
+    FULLSCREEN_EVENTS.forEach((name) => document.addEventListener(name, onChange))
     return () => {
-      document.removeEventListener('fullscreenchange', onChange)
+      FULLSCREEN_EVENTS.forEach((name) => document.removeEventListener(name, onChange))
       // Other pages have no button to get back.
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+      if (fullscreen.active()) fullscreen.exit()
     }
   }, [])
 
-  if (!document.fullscreenEnabled) return null
-  const toggle = () => {
-    const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-    change.catch(() => {}) // The browser refused, so the page stays as it is.
-  }
+  if (!fullscreen.possible()) return null
+  const toggle = () => { if (fullscreen.active()) fullscreen.exit(); else fullscreen.enter() }
   const label = active ? 'Exit full screen' : 'Full screen'
   return (
     <button type="button" className="fullscreen" onClick={toggle} aria-label={label} title={label}>
