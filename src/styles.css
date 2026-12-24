@@ -11,6 +11,9 @@
   color: var(--ink);
   background: var(--paper);
   accent-color: var(--felt);
+  /* iPhones enlarge text in landscape otherwise. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -112,4 +115,26 @@ fieldset p { color: var(--soft); font-size: .92rem; }
   .preview .stage { height: 55vh; flex: none; }
   .player > header { flex-wrap: wrap; }
   .status { order: 3; flex-basis: 100%; }
+}
+
+/* Phones: the notes fill the screen and the controls float on top. Where there is no control, touches reach the notes. */
+.player.compact { position: relative; overflow: hidden; }
+.compact button, .compact .button { touch-action: manipulation; }
+.compact > header { position: absolute; z-index: 2; top: 0; left: 0; right: 0; flex-wrap: nowrap; gap: 8px; padding: 6px 8px; pointer-events: none; }
+.compact > header > * { flex: none; }
+.compact > header button, .compact > header .button { min-height: 44px; pointer-events: auto; background: rgb(41 37 46 / .72); }
+.compact > header .primary { min-width: 84px; justify-content: center; background: rgb(163 38 47 / .85); }
+.compact .icon { width: 44px; padding: 0; justify-content: center; }
+.compact .status { order: 0; flex: 1 1 0; min-width: 0; font-size: 1rem; }
+.compact .status span { display: inline-block; max-width: 100%; padding: 3px 12px; border-radius: 8px; background: rgb(23 21 26 / .8); overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.compact .bar { position: absolute; pointer-events: none; z-index: 3; bottom: 8px; left: 8px; right: 8px; border-radius: 8px; }
+.compact .menu { position: absolute; z-index: 1; top: 56px; left: 8px; right: 8px; max-height: calc(100% - 64px); overflow: auto; display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(23 21 26 / .86); }
+.compact .menu > * { min-width: 0; }
+.compact .track input { min-height: 32px; }
+.compact .mic { display: flex; align-items: center; gap: 10px; width: auto; }
+
+@media (max-width: 600px) and (min-height: 501px) {
+  .compact > header { flex-wrap: wrap; }
+  .compact .more { margin-left: auto; }
+  .compact .status { order: 1; flex-basis: 100%; }
 }

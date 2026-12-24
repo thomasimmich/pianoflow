@@ -5,10 +5,13 @@ import { clock, useSong } from '../api.ts'
 import { Mic, MIC_LATENCY, savedSettings } from '../audio/mic.ts'
 import { DEFAULT_SETTINGS } from '../audio/noteMatcher.ts'
 import { audioContext, Piano } from '../audio/piano.ts'
-import { FullscreenButton, Segmented } from '../components.tsx'
+import { FullscreenButton, Segmented, useMedia } from '../components.tsx'
 import { LEAD_IN, PracticeEngine, type Hands, type Mode } from '../practice/engine.ts'
 import { FallingNotes } from '../practice/FallingNotes.tsx'
 import { MicSetup } from '../practice/MicSetup.tsx'
+
+/** Phones: too little room for all controls and the notes. The rest of the controls move into a menu. */
+const COMPACT = '(max-height: 500px), (max-width: 600px)'
 
 export function Practice() {
   const { song, error } = useSong(useParams().id!)
@@ -28,6 +31,8 @@ function Player({ song }: { song: Song }) {
   const [loading, setLoading] = useState(false)
   const [level, setLevel] = useState(-100)
   const levelNow = useRef(-100)
+  const compact = useMedia(COMPACT)
+  const [menu, setMenu] = useState(false)
   const otherUntil = useRef(0)
 
   const update = useCallback(() => redraw((n) => n + 1), [])
@@ -91,6 +96,7 @@ function Player({ song }: { song: Song }) {
     const onKey = (e: KeyboardEvent) => {
       if (setup || e.metaKey || e.ctrlKey || e.altKey) return
       const tag = (e.target as HTMLElement).tagName
+      if (e.key === 'Escape') setMenu(false)
       if (e.code === 'Space' && !['BUTTON', 'INPUT', 'A'].includes(tag)) { e.preventDefault(); toggle() }
       else if (e.key === 's') { engine.skip(); update() }
       else if (tag !== 'INPUT' && e.key === 'ArrowLeft') seek(engine.time - 3)
@@ -105,6 +111,7 @@ function Player({ song }: { song: Song }) {
 
   const openSetup = async () => {
     pause()
+    setMenu(false)
     setMessage('')
     try {
       mic.current ??= await Mic.open(DEFAULT_SETTINGS)
@@ -134,24 +141,77 @@ function Player({ song }: { song: Song }) {
     : waiting.length ? `${other ? 'Not quite. ' : ''}Play ${waiting.map(noteName).join(' + ')}`
     : mode === 'play' && score.total ? `${score.hits} of ${score.total}` : ''
 
+  const restart = () => { piano.stop(); engine.results.clear(); engine.restart(); update() }
+  const skip = () => { engine.skip(); update() }
+  const playButton = <button className="primary" onClick={() => { setMenu(false); toggle() }} disabled={loading}>{loading ? 'Loading…' : engine.playing ? 'Pause' : 'Play'}</button>
+  const micButton = mode !== 'listen' && (
+    <div className="mic">
+      <button onClick={openSetup} title="Set up the microphone again">
+        Microphone <meter aria-label="Input level" min={-70} max={-10} value={Math.max(-70, level)} />
+      </button>
+      <p title="What the microphone just heard">Heard: <b>{heardNotes.length ? heardNotes.map(noteName).join(' ') : '–'}</b></p>
+    </div>
+  )
+  const seekBar = (
+    <div className="seek">
+      <span>{clock(engine.time)}</span>
+      <div className="track">
+        {loop && <i style={{ left: `${(100 * loop.from) / song.duration}%`, right: `${100 - (100 * loop.to) / song.duration}%` }} />}
+        <input type="range" aria-label="Position" min={0} max={song.duration} step={0.1}
+          value={Math.max(0, engine.time)} onChange={(e) => seek(Number(e.target.value))} />
+      </div>
+      <span>{clock(song.duration)}</span>
+    </div>
+  )
+  const settings = <>
+    <Segmented<Mode> label="Mode" value={mode} onChange={setMode}
+      options={[['listen', 'Listen'], ['wait', 'Wait for me'], ['play', 'Play along']]} />
+    <Segmented<Hands> label="Hands" value={engine.hands} onChange={setHands}
+      options={[['left', 'Left'], ['both', 'Both'], ['right', 'Right']]} />
+    <label className="speed">Speed
+      <input type="range" min={25} max={100} step={5} value={Math.round(engine.speed * 100)}
+        onChange={(e) => { engine.speed = Number(e.target.value) / 100; update() }} />
+      <output>{Math.round(engine.speed * 100)}%</output>
+    </label>
+    <div className="segmented" role="group" aria-label="Loop">
+      <button onClick={() => setLoop('from')}>Loop from here</button>
+      <button onClick={() => setLoop('to')}>Loop to here</button>
+      {loop && <button onClick={() => { engine.loop = null; update() }}>Clear loop</button>}
+    </div>
+    {mode === 'play' && engine.hands !== 'both' && (
+      <label className="check">
+        <input type="checkbox" checked={engine.accompany} onChange={(e) => { pause(); engine.accompany = e.target.checked; update() }} />
+        Play the other hand for me (use headphones)
+      </label>
+    )}
+    <FullscreenButton />
+  </>
+
   return (
-    <div className="player">
-      <header>
-        <Link to="/" className="button">Songs</Link>
-        <h1 title={song.title}>{song.title}</h1>
-        <p className="status" role="status">{status}</p>
-        {mode !== 'listen' && (
-          <div className="mic">
-            <button onClick={openSetup} title="Set up the microphone again">
-              Microphone <meter aria-label="Input level" min={-70} max={-10} value={Math.max(-70, level)} />
-            </button>
-            <p title="What the microphone just heard">Heard: <b>{heardNotes.length ? heardNotes.map(noteName).join(' ') : '–'}</b></p>
-          </div>
-        )}
-      </header>
+    <div className={compact ? 'player compact' : 'player'}>
+      {compact ? (
+        <header>
+          <Link to="/" className="button icon" aria-label="Songs" title="Songs"><Icon path="M11 2 4 9l7 7" /></Link>
+          {playButton}
+          <button className="icon" onClick={restart} aria-label={loop ? 'Loop start' : 'Restart'} title={loop ? 'Loop start' : 'Restart'}><Icon path="M3 2v14M15 3 7 9l8 6z" /></button>
+          {mode === 'wait' && <button onClick={skip} disabled={!engine.waiting}>Skip</button>}
+          <p className="status" role="status">{status && <span>{status}</span>}</p>
+          <button className="icon more" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="player-menu" aria-label="More controls" title="More controls">
+            <Icon path={menu ? 'M3 3l12 12M15 3 3 15' : 'M2 4h14M2 9h14M2 14h14'} />
+          </button>
+        </header>
+      ) : (
+        <header>
+          <Link to="/" className="button">Songs</Link>
+          <h1 title={song.title}>{song.title}</h1>
+          <p className="status" role="status">{status}</p>
+          {micButton}
+        </header>
+      )}
       {message && <p className="error bar" role="alert">{message}</p>}
 
-      <FallingNotes notes={song.notes} label={`Falling notes for ${song.title}`} onDrag={seek} onFrame={(dt) => {
+      <FallingNotes notes={song.notes} label={`Falling notes for ${song.title}`} onDrag={seek}
+        onPick={compact ? () => { setMenu(false); setMessage('') } : undefined} onFrame={(dt) => {
         if (dt) for (const n of engine.tick(dt)) piano.play(n.midi, n.duration / engine.speed)
         const now = performance.now()
         for (const [m, until] of heard.current) if (until < now) heard.current.delete(m)
@@ -161,43 +221,23 @@ function Player({ song }: { song: Song }) {
         }
       }} />
 
-      <footer>
-        <div className="seek">
-          <span>{clock(engine.time)}</span>
-          <div className="track">
-            {loop && <i style={{ left: `${(100 * loop.from) / song.duration}%`, right: `${100 - (100 * loop.to) / song.duration}%` }} />}
-            <input type="range" aria-label="Position" min={0} max={song.duration} step={0.1}
-              value={Math.max(0, engine.time)} onChange={(e) => seek(Number(e.target.value))} />
-          </div>
-          <span>{clock(song.duration)}</span>
+      {compact ? menu && (
+        <div className="menu" id="player-menu" role="group" aria-label="More controls">
+          <h1>{song.title}</h1>
+          {seekBar}
+          <div className="controls">{settings}{micButton}</div>
         </div>
-        <div className="controls">
-          <button className="primary" onClick={toggle} disabled={loading}>{loading ? 'Loading…' : engine.playing ? 'Pause' : 'Play'}</button>
-          <button onClick={() => { piano.stop(); engine.results.clear(); engine.restart(); update() }}>{loop ? 'Loop start' : 'Restart'}</button>
-          {mode === 'wait' && <button onClick={() => { engine.skip(); update() }} disabled={!engine.waiting} title="Keyboard: S">Skip note</button>}
-          <Segmented<Mode> label="Mode" value={mode} onChange={setMode}
-            options={[['listen', 'Listen'], ['wait', 'Wait for me'], ['play', 'Play along']]} />
-          <Segmented<Hands> label="Hands" value={engine.hands} onChange={setHands}
-            options={[['left', 'Left'], ['both', 'Both'], ['right', 'Right']]} />
-          <label className="speed">Speed
-            <input type="range" min={25} max={100} step={5} value={Math.round(engine.speed * 100)}
-              onChange={(e) => { engine.speed = Number(e.target.value) / 100; update() }} />
-            <output>{Math.round(engine.speed * 100)}%</output>
-          </label>
-          <div className="segmented" role="group" aria-label="Loop">
-            <button onClick={() => setLoop('from')}>Loop from here</button>
-            <button onClick={() => setLoop('to')}>Loop to here</button>
-            {loop && <button onClick={() => { engine.loop = null; update() }}>Clear loop</button>}
+      ) : (
+        <footer>
+          {seekBar}
+          <div className="controls">
+            {playButton}
+            <button onClick={restart}>{loop ? 'Loop start' : 'Restart'}</button>
+            {mode === 'wait' && <button onClick={skip} disabled={!engine.waiting} title="Keyboard: S">Skip note</button>}
+            {settings}
           </div>
-          {mode === 'play' && engine.hands !== 'both' && (
-            <label className="check">
-              <input type="checkbox" checked={engine.accompany} onChange={(e) => { pause(); engine.accompany = e.target.checked; update() }} />
-              Play the other hand for me (use headphones)
-            </label>
-          )}
-          <FullscreenButton />
-        </div>
-      </footer>
+        </footer>
+      )}
 
       {setup && <MicSetup mic={setup}
         onCancel={() => { attach(setup); setSetup(null); if (!savedSettings()) { mic.current?.close(); mic.current = null } }}
@@ -205,3 +245,7 @@ function Player({ song }: { song: Song }) {
     </div>
   )
 }
+
+const Icon = ({ path }: { path: string }) => (
+  <svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={path} /></svg>
+)
