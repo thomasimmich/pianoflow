@@ -70,13 +70,28 @@ export async function renderClip(file: string, notes: TruthNote[], s: Style): Pr
         rect(x0 + 1, top, x1 - 1, bottom, shade(n), keyTop)
         if (s.letters === 'small') {
           const c = shade(n)
+          // Rounded corners with a dark rim, as in recent Synthesia versions
+          const radius = Math.min(8, Math.floor((bottom - top) / 3))
+          if (!black) for (let r = 0; r < radius; r++) {
+            const cut = Math.round(radius - Math.sqrt(radius ** 2 - (radius - r - 0.5) ** 2))
+            for (const y of [top + r, bottom - r - 1]) for (const [from, to] of [[x0, x0 + 1 + cut], [x1 - 1 - cut, x1]]) {
+              rect(from, y, to, y + 1, [24, 24, 24], keyTop)
+              rect(from === x0 ? to : from - 1, y, from === x0 ? to + 1 : from, y + 1, c.map((v) => v * 0.4), keyTop)
+            }
+          }
           if (black) {
             rect(x0 + 3, bottom - 19, x1 - 3, bottom - 5, c.map((v) => v * 0.4), keyTop)
             for (let x = x0 + 6; x < x1 - 6; x += 4) rect(x, bottom - 16, x + 2, bottom - 8, c.map((v) => v * 0.35 + 125), keyTop)
           } else {
+            // On long bars the letter stands a little above the lower edge.
+            const base = bottom - (bottom - top > 50 ? 7 : 0)
             const high = Math.min(bottom - top, 34)
-            rect(x0 + 11, bottom - high, x1 - 11, bottom, c.map((v) => v * 0.4), keyTop)
-            rect(x0 + 13, bottom - high + 2, x1 - 13, bottom - 2, [255, 255, 255], keyTop)
+            const inset = Math.round((x1 - x0) * 0.26)
+            rect(x0 + inset, base - high, x1 - inset, base, c.map((v) => v * 0.4), keyTop)
+            // Long bars show the letter as strokes with their outline, short ones as a solid block.
+            const strokes = base < bottom ? 8 : 1
+            for (let x = x0 + inset + 2; x < x1 - inset - 2; x += strokes)
+              rect(x, base - high + 2, Math.min(x + Math.ceil(strokes / 2), x1 - inset - 2), base - 2, [255, 255, 255], keyTop)
           }
         } else if (s.letters && bottom - top > 14) {
           const inset = Math.round((x1 - x0) * (black ? 0.04 : 0.25))

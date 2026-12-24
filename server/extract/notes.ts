@@ -357,8 +357,17 @@ export async function extractNotes(
   }
   // A sharp lying between two sounding white notes may just be those two bars seen side by
   // side. A real one has a darker shade; one as short as a printed letter is the letters.
-  const over = (k: number, a: number, b: number) => raw.find((r) => r.k === k && r.start <= a + 0.02 && r.end >= b - 0.02)
   const light = (r: Raw) => Math.max(...r.colour)
+  /** Darkest shade of the notes that keep key k sounding from a to b, or null. Repeats count as one: the seam may run across them. */
+  const over = (k: number, a: number, b: number) => {
+    const notes = raw.filter((r) => r.k === k && r.start < b && r.end > a).sort((x, y) => x.start - y.start)
+    let until = a
+    for (const n of notes) {
+      if (n.start > until + 0.02) return null
+      until = Math.max(until, n.end)
+    }
+    return notes.length && until >= b - 0.02 ? Math.min(...notes.map(light)) : null
+  }
   const labelTime = maxLabel / (v * FPS)
   for (let i = raw.length - 1; i >= 0; i--) {
     const r = raw[i]
@@ -370,7 +379,7 @@ export async function extractNotes(
     const lower = over(cols[r.k].leftOf, r.start, r.end)
     const upper = over(cols[r.k].rightOf, r.start, r.end)
     if (!lower || !upper) continue
-    if (r.end - r.start < labelTime || light(r) > 0.8 * Math.min(light(lower), light(upper))) raw.splice(i, 1)
+    if (r.end - r.start < labelTime || light(r) > 0.8 * Math.min(lower, upper)) raw.splice(i, 1)
   }
   if (raw.length < 4) throw new UnsupportedVideoError('A keyboard was found, but no notes falling onto it.')
 

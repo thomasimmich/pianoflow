@@ -39,6 +39,7 @@ const cases: [string, Partial<Style>, TruthNote[]][] = [
   ['full 88 keys at 1080p, fast scrolling', { width: 1920, height: 1080, low: 21, high: 108, speed: 420, letters: false }, music(5)],
   ['one note repeated through the whole song', {}, ostinato()],
   ['small note names on the bars', { speed: 198, high: 86, letters: 'small', left: [97, 178, 255], right: [160, 230, 90] }, staccato()],
+  ['neighbouring white keys repeated together', { low: 41, high: 77, letters: 'small', left: [255, 168, 255], right: [255, 168, 125] }, seconds()],
 ]
 
 /** The same note all the time, with a slower tune around it. */
@@ -57,6 +58,17 @@ function staccato(): TruthNote[] {
   for (let i = 0; i < 6; i++) add('right', [75, 73, 75, 78, 75, 73][i], i * 0.5, [0.2, 0.3, 0.45, 0.2, 0.3, 0.25][i])
   for (let i = 0; i < 8; i++) add('right', 76, 3.5 + i * 0.25, 0.13)
   add('right', 76, 5.5, 0.8); add('right', 75, 6.5, 0.25); add('right', 75, 6.75, 0.25); add('right', 75, 7, 1)
+  return out
+}
+
+/** F and G struck together again and again, and once with a real F sharp in between. */
+function seconds(): TruthNote[] {
+  const out: TruthNote[] = []
+  const add = (hand: 'left' | 'right', start: number, duration: number, ...midi: number[]) =>
+    midi.forEach((m) => out.push({ hand, midi: m, start: start + 3.5, duration }))
+  for (let i = 0; i < 8; i++) add('right', i * 0.8, 0.8, 65, 67)
+  add('right', 6.4, 0.8, 65, 66, 67); add('right', 7.2, 0.8, 65, 66, 67)
+  add('left', 0, 3.2, 48); add('left', 3.2, 3.2, 50); add('left', 6.4, 1.6, 53)
   return out
 }
 
